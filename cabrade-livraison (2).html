@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="theme-color" content="#C0272D"/>
+<title>Ça Brade — Livraison</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@500;700&family=Bebas+Neue&display=swap" rel="stylesheet"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#F5F5F5;font-family:'DM Sans',sans-serif}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes popIn{0%{transform:scale(0.8);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+@keyframes ripple{0%{transform:scale(1);opacity:0.5}100%{transform:scale(2.8);opacity:0}}
+@keyframes totalFlash{0%{filter:brightness(1)}50%{filter:brightness(1.3)}100%{filter:brightness(1)}}
+@keyframes slideRight{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+@keyframes resultIn{from{opacity:0;transform:translateY(-8px) scale(0.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.pcard{animation:fadeUp 0.3s cubic-bezier(0.16,1,0.3,1) both}
+.pcard:nth-child(1){animation-delay:.04s}.pcard:nth-child(2){animation-delay:.09s}
+.pcard:nth-child(3){animation-delay:.14s}.pcard:nth-child(4){animation-delay:.19s}
+.btn-plus{transition:all .15s cubic-bezier(0.16,1,0.3,1)}
+.btn-plus:hover{transform:scale(1.1);filter:brightness(1.1)}
+.btn-plus:active{transform:scale(0.88)}
+.btn-minus{transition:all .15s cubic-bezier(0.16,1,0.3,1)}
+.btn-minus:active{transform:scale(0.88)}
+.tab-btn{transition:all .2s cubic-bezier(0.16,1,0.3,1)}
+.tab-btn:hover{transform:translateY(-1px)}
+.tab-btn:active{transform:scale(0.97)}
+.sugg-item:hover{background:#fff5f5!important;padding-left:22px!important}
+.suppl-btn:active{transform:scale(0.88)}
+.detail-row{animation:slideRight .18s ease both}
+.qty-bump{animation:popIn .22s cubic-bezier(0.16,1,0.3,1)}
+.total-flash{animation:totalFlash .35s ease}
+input,select{font-family:'DM Sans',sans-serif}
+input:focus{outline:none;border-color:rgba(192,39,45,0.7)!important;box-shadow:0 0 0 3px rgba(192,39,45,0.1)!important}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:rgba(192,39,45,0.2);border-radius:2px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const{useState,useMemo,useEffect,useRef}=React;
+
+// ── Couleurs fond blanc ──────────────────────────────
+const ROUGE="#C0272D",ROUGE_DARK="#8B1A1E",ROUGE_GLOW="rgba(192,39,45,0.2)";
+const BG="#F5F5F5",WHITE="#FFFFFF",SURFACE="#FAFAFA",SURFACE2="#F0F0F0";
+const BORDER="#E8E8E8",BORDER2="rgba(192,39,45,0.2)";
+const TEXT="#1a1a1a",TEXT_DIM="#666",TEXT_MUTED="#999";
+const GOLD="#B8860B",GOLD_LIGHT="#FFF8E7";
+const LIMITE_KM=25;
+
+const PARIS_BOUNDARY=[
+  {lat:48.9015,lng:2.3343},{lat:48.8996,lng:2.3647},{lat:48.9013,lng:2.3947},
+  {lat:48.8966,lng:2.4180},{lat:48.8836,lng:2.4425},{lat:48.8677,lng:2.4560},
+  {lat:48.8528,lng:2.4607},{lat:48.8375,lng:2.4549},{lat:48.8219,lng:2.4388},
+  {lat:48.8123,lng:2.4215},{lat:48.8057,lng:2.3985},{lat:48.8027,lng:2.3712},
+  {lat:48.8027,lng:2.3428},{lat:48.8063,lng:2.3155},{lat:48.8140,lng:2.2930},
+  {lat:48.8260,lng:2.2713},{lat:48.8392,lng:2.2555},{lat:48.8543,lng:2.2447},
+  {lat:48.8690,lng:2.2393},{lat:48.8836,lng:2.2429},{lat:48.8952,lng:2.2570},
+  {lat:48.9015,lng:2.2780},{lat:48.9035,lng:2.3060},{lat:48.9015,lng:2.3343},
+];
+const VILLES_IDF=[
+  {nom:"Versailles",lat:48.8049,lng:2.1204},{nom:"Saint-Denis",lat:48.9362,lng:2.3574},
+  {nom:"Montreuil",lat:48.8637,lng:2.4432},{nom:"Vincennes",lat:48.8479,lng:2.4391},
+  {nom:"Boulogne-Billancourt",lat:48.8352,lng:2.2400},{nom:"Neuilly-sur-Seine",lat:48.8846,lng:2.2686},
+  {nom:"Levallois-Perret",lat:48.8950,lng:2.2877},{nom:"Issy-les-Moulineaux",lat:48.8234,lng:2.2762},
+  {nom:"Clichy",lat:48.9044,lng:2.3060},{nom:"Saint-Ouen",lat:48.9119,lng:2.3378},
+  {nom:"Aubervilliers",lat:48.9167,lng:2.3833},{nom:"Pantin",lat:48.8958,lng:2.4060},
+  {nom:"Ivry-sur-Seine",lat:48.8128,lng:2.3833},{nom:"Vitry-sur-Seine",lat:48.7878,lng:2.3932},
+  {nom:"Créteil",lat:48.7814,lng:2.4553},{nom:"Maisons-Alfort",lat:48.8074,lng:2.4417},
+  {nom:"Clamart",lat:48.7987,lng:2.2679},{nom:"Meudon",lat:48.8134,lng:2.2369},
+  {nom:"Montrouge",lat:48.8163,lng:2.3179},{nom:"Arcueil",lat:48.8046,lng:2.3346},
+  {nom:"Fresnes",lat:48.7573,lng:2.3214},{nom:"Rungis",lat:48.7474,lng:2.3570},
+  {nom:"Orly",lat:48.7431,lng:2.3964},{nom:"Choisy-le-Roi",lat:48.7642,lng:2.4083},
+  {nom:"Villejuif",lat:48.7956,lng:2.3594},{nom:"Fontenay-sous-Bois",lat:48.8541,lng:2.4801},
+  {nom:"Nogent-sur-Marne",lat:48.8383,lng:2.4821},{nom:"Noisy-le-Grand",lat:48.8481,lng:2.5524},
+  {nom:"Meaux",lat:48.9600,lng:2.8880},{nom:"Melun",lat:48.5400,lng:2.6570},
+  {nom:"Poissy",lat:48.9290,lng:2.0470},{nom:"Saint-Germain-en-Laye",lat:48.8986,lng:2.0940},
+  {nom:"Cergy",lat:49.0353,lng:2.0730},{nom:"Argenteuil",lat:48.9472,lng:2.2470},
+  {nom:"Sarcelles",lat:48.9942,lng:2.3803},{nom:"Bobigny",lat:48.9100,lng:2.4400},
+  {nom:"Aulnay-sous-Bois",lat:48.9400,lng:2.4970},{nom:"Nanterre",lat:48.8924,lng:2.2071},
+  {nom:"Rueil-Malmaison",lat:48.8773,lng:2.1845},{nom:"Courbevoie",lat:48.8972,lng:2.2540},
+  {nom:"Asnières-sur-Seine",lat:48.9147,lng:2.2852},{nom:"Colombes",lat:48.9235,lng:2.2563},
+  {nom:"Antony",lat:48.7541,lng:2.2997},{nom:"Massy",lat:48.7254,lng:2.2727},
+  {nom:"Rambouillet",lat:48.6443,lng:1.8282},{nom:"Chartres",lat:48.4469,lng:1.4878},
+  {nom:"Chelles",lat:48.8759,lng:2.5937},{nom:"Rosny-sous-Bois",lat:48.8679,lng:2.4867},
+];
+
+function haversineKm(la1,ln1,la2,ln2){
+  const R=6371,dLa=(la2-la1)*Math.PI/180,dLn=(ln2-ln1)*Math.PI/180;
+  const a=Math.sin(dLa/2)**2+Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dLn/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function closestBoundaryPt(lat,lng){
+  let min=Infinity,best=PARIS_BOUNDARY[0];
+  PARIS_BOUNDARY.forEach(p=>{const d=haversineKm(p.lat,p.lng,lat,lng);if(d<min){min=d;best=p;}});
+  return{pt:best,dist:min};
+}
+
+// ── Tarifs livraison ─────────────────────────────────
+const TARIF_BASE={canape:85,rapido:85,literie:40,litcoffre:40,clicclac:40,chaise:35,tablerepas:40};
+const TARIF_SUP ={canape:20,rapido:20,literie:10,litcoffre:20,clicclac:20,chaise:3, tablerepas:20};
+
+function palierSeul(type,qty){
+  if(type==="literie")   {if(qty===1)return 40;if(qty===2)return 50;if(qty===3)return 60;return 60+(qty-3)*20;}
+  if(type==="litcoffre") {if(qty===1)return 40;if(qty===2)return 60;if(qty===3)return 80;return 80+(qty-3)*20;}
+  if(type==="clicclac")  {if(qty===1)return 40;if(qty===2)return 60;if(qty===3)return 80;return 80+(qty-3)*20;}
+  if(type==="chaise")    {if(qty===1)return 35;if(qty===2)return 38;if(qty===3)return 41;return 41+(qty-3)*3;}
+  if(type==="tablerepas"){if(qty===1)return 40;if(qty===2)return 60;if(qty===3)return 80;return 80+(qty-3)*20;}
+  return 0;
+}
+function calculerLivraison(items){
+  const actifs=items.filter(i=>i.qty>0);
+  if(!actifs.length)return{total:0,details:[]};
+  const types=new Set(actifs.map(i=>i.type));
+  if(types.size===1){
+    const type=[...types][0],qty=actifs.reduce((s,i)=>s+i.qty,0);
+    if(["literie","litcoffre","clicclac","chaise","tablerepas"].includes(type)){
+      const t=palierSeul(type,qty);
+      return{total:t,details:[{label:actifs.map(i=>`${i.label} ×${i.qty}`).join(" + "),montant:t}]};
+    }
+  }
+  const sorted=[...actifs].sort((a,b)=>b.tarifBase-a.tarifBase);
+  const p=sorted[0];let total=p.tarifBase;
+  const details=[{label:`${p.label} — base`,montant:p.tarifBase}];
+  if(p.qty>1){const s=(p.qty-1)*p.tarifSup;total+=s;details.push({label:`${p.label} ×${p.qty-1} sup.`,montant:s});}
+  for(let i=1;i<sorted.length;i++){const x=sorted[i],s=x.qty*x.tarifSup;total+=s;details.push({label:`${x.label} ×${x.qty} (sup.)`,montant:s});}
+  return{total,details};
+}
+
+// ── Encombrants ──────────────────────────────────────
+const ENCOMBRANT_OPTIONS=[
+  {id:"petit",  label:"Petit produit",           ex:"Pouf, table d'appoint...", prix:10, color:"#27AE60", bg:"#F0FFF4"},
+  {id:"lourd",  label:"Produit lourd",            ex:"Canapé, matelas...",       prix:20, color:"#E67E22", bg:"#FFF8F0"},
+  {id:"volum",  label:"Volumineux / +4 étages",  ex:"Très grand meuble...",     prix:30, color:"#C0272D", bg:"#FFF5F5"},
+];
+
+// ── SVG Icons ────────────────────────────────────────
+const IC={
+  CanapeDroit:({s=32,c="#1a1a1a"})=><svg width={s} height={s} viewBox="0 0 48 48" fill="none"><rect x="4" y="28" width="40" height="8" rx="4" fill={c} opacity="0.1"/><rect x="4" y="28" width="40" height="8" rx="4" stroke={c} strokeWidth="2"/><rect x="8" y="18" width="32" height="14" rx="5" fill={c} opacity="0.12"/><rect x="8" y="18" width="32" height="14" rx="5" stroke={c} strokeWidth="2"/><rect x="4" y="20" width="8" height="16" rx="4" fill={c} opacity="0.2"/><rect x="4" y="20" width="8" height="16" rx="4" stroke={c} strokeWidth="2"/><rect x="36" y="20" width="8" height="16" rx="4" fill={c} opacity="0.2"/><rect x="36" y="20" width="8" height="16" rx="4" stroke={c} strokeWidth="2"/><line x1="12" y1="36" x2="12" y2="42" stroke={c} strokeWidth="2" strokeLinecap="round"/><line x1="36" y1="36" x2="36" y2="42" stroke={c} strokeWidth="2" strokeLinecap="round"/></svg>,
+  CanapeL:({s=32,c="#1a1a1a"})=><svg width={s} height={s} viewBox="0 0 48 48" fill="none"><rect x="4" y="26" width="22" height="8" rx="3" fill={c} opacity="0.1"/><rect x="4" y="26" width="22" height="8" rx="3" stroke={c} strokeWidth="2"/><rect x="22" y="14" width="22" height="8" rx="3" fill={c} opacity="0.1"/><rect x="22" y="14" width="22" height="8" rx="3" stroke={c} strokeWidth="2"/><rect x="7" y="17" width="16" height="14" rx="4" fill={c} opacity="0.12"/><rect x="7" y="17" width="16" height="14" rx="4" stroke={c} strokeWidth="2"/><rect x="26" y="17" width="16" height="14" rx="4" fill={c} opacity="0.12"/><rect x="26" y="17" width="16" height="14" rx="4" stroke={c} strokeWidth="2"/><rect x="4" y="18" width="6" height="16" rx="3" fill={c} opacity="0.2"/><rect x="4" y="18" width="6" height="16" rx="3" stroke={c} strokeWidth="2"/><rect x="38" y="10" width="6" height="16" rx="3" fill={c} opacity="0.2"/><rect x="38" y="10" width="6" height="16" rx="3" stroke={c} strokeWidth="2"/></svg>,
+  CanapePano:({s=32,c="#1a1a1a"})=><svg width={s} height={s} viewBox="0 0 48 48" fill="none"><path d="M4 30 Q24 22 44 30" stroke={c} strokeWidth="2" fill="none"/><rect x="4" y="28" width="40" height="7" rx="3" fill={c} opacity="0.1"/><rect x="4" y="28" width="40" height="7" rx="3" stroke={c} strokeWidth="2"/><rect x="4" y="20" width="7" height="16" rx="3" fill={c} opacity="0.2"/><rect x="4" y="20" width="7" height="16" rx="3" stroke={c} strokeWidth="2"/><rect x="37" y="20" width="7" height="16" rx="3" fill={c} opacity="0.2"/><rect x="37" y="20" width="7" height="16" rx="3" stroke={c} strokeWidth="2"/></svg>,
+  Rapido:({s=32,c="#1a1a1a"})=><svg width={s} height={s} viewBox="0 0 48 48" fill="none"><rect x="6" y="26" width="36" height="8" rx="3" fill={c} opacity="0.1"/><rect x="6" y="26" width="36" height="8" rx="3" stroke={c} strokeWidth="2"/><rect x="9" y="17" width="30" height="13" rx="4" fill={c} opacity="0.12"/><rect x="9" y="17" width="30" height="13" rx="4" stroke={c} strokeWidth="2"/><rect x="6" y="19" width="7" height="15" rx="3" fill={c} opacity="0.2"/><rect x="6" y="19" width="7" height="15" rx="3" stroke={c} strokeWidth="2"/><rect x="35" y="19" width="7" height="15" rx="3" fill={c} opacity="0.2"/><rect x="35" y="19" width="7" height="15" rx="3" stroke={c} strokeWidth="2"/><path d="M26 4 L22 11 L25 11 L21 18 L28 9 L25 9 Z" fill={GOLD} opacity="0.9"/></svg>,
+  Matelas:({s=32,c="#1a1a1a"})=><svg width={s} height={s} viewBox="0 0 48 48" fill="none"><rect x="4" y="14" width="40" height="20" rx="5" fill={c} opacity="0.08"/><rect x="4" y="14" width="40" height="20" rx="5" stroke={c} strokeWidth="2"/><circle cx="16" cy="24" r="2.5" fill={c} opacity="0.3"/><circle cx="24" cy="24" r="2.5" fill={c} opacity="0.3"/><circle cx="32" cy="24" r="2.5" fill={c} opacity="0.3"/><line x1="4" y1="20" x2="44" y2="20" stroke={c} strokeWidth="1" opacity="0.2"/><line x1="4" y1="28" x2="44" y2="28" stroke={c} strokeWidth="1" opacity="0.2"/><rect x="8" y="34" width="5" height="6" rx="2" fill={c} opacity="0.2" stroke={c} strokeWidth="1.5"/><rect x="35" y="34" width="5" height="6" rx="2" fill={c} opacity="0.2" stroke={c} strokeWidth="1.5"/></svg>,
+  LitCoffre:({s=32,c="#1a1a1a"})=><svg width={s} height={s} viewBox="0 0 48 48" fill="none"><rect x="4" y="18" width="40" height="20" rx="4" fill={c} opacity="0.08"/><rect x="4" y="18" width="40" height="20" rx="4" stroke={c} strokeWidth="2"/><path d="M4 18 L4 12 Q24 8 44 12 L44 18" fill={c} fillOpacity="0.12" stroke={c} strokeWidth="2" strokeLinejoin="round"/><circle cx="44" cy="18" r="2.5" fill={c} opacity="0.5"/><rect x="10" y="24" width="28" height="8" rx="2" fill={c} opacity="0.06" stroke={c} strokeWidth="1" strokeDasharray="3 2"/><path d="M20 14 Q24 11 28 14" stroke={c} strokeWidth="2" fill="none" strokeLinecap="round"/><rect x="8" y="38" width="5" height="4" rx="1.5" fill={c} opacity="0.2" stroke={c} strokeWidth="1.5"/><rect x="35" y="38" width="5" height="4" rx="1.5" fill={c} opacity="0.2" stroke={c} strokeWidth="1.5"/></svg>,
+  LitSup:({s=32,c="#1a1a1a"})=><svg width={s} height={s} viewBox="0 0 48 48" fill="none"><rect x="4" y="28" width="40" height="9" rx="3" fill={c} opacity="0.08"/><rect x="4" y="28" width="40" height="9" rx="3" stroke={c} strokeWidth="2"/><rect x="7" y="25" width="34" height="5" rx="2" fill={c} opacity="0.12" stroke={c} strokeWidth="1.5"/><rect x="4" y="10" width="40" height="9" rx="3" fill={c} opacity="0.08"/><rect x="4" y="10" width="40" height="9" rx="3" stroke={c} strokeWidth="2"/><line x1="6" y1="7" x2="6" y2="37" stroke={c} strokeWidth="2.5" strokeLinecap="round"/><line x1="42" y1="7" x2="42" y2="37" stroke={c} strokeWidth="2.5" strokeLinecap="round"/><line x1="42" y1="13" x2="47" y2="13" stroke={c} strokeWidth="1.5" strokeLinecap="round" opacity="0.5"/><line x1="42" y1="18" x2="47" y2="18" stroke={c} strokeWidth="1.5" strokeLinecap="round" opacity="0.5"/><line x1="42" y1="23" x2="47" y2="23" stroke={c} strokeWidth="1.5" strokeLinecap="round" opacity="0.5"/><line x1="44.5" y1="11" x2="44.5" y2="28" stroke={c} strokeWidth="1.5" strokeLinecap="round" opacity="0.5"/><line x1="6" y1="37" x2="6" y2="43" stroke={c} strokeWidth="2" strokeLinecap="round"/><line x1="42" y1="37" x2="42" y2="43" stroke={c} strokeWidth="2" strokeLinecap="round"/></svg>,
+  ClicClac:({s=32,c="#1a1a1a"})=><svg width={s} height={s} viewBox="0 0 48 48" fill="none"><rect x="5" y="26" width="38" height="8" rx="3" fill={c} opacity="0.1"/><rect x="5" y="26" width="38" height="8" rx="3" stroke={c} strokeWidth="2"/><rect x="8" y="17" width="32" height="13" rx="4" fill={c} opacity="0.12"/><rect x="8" y="17" width="32" height="13" rx="4" stroke={c} strokeWidth="2"/><rect x="5" y="19" width="7" height="15" rx="3" fill={c} opacity="0.2"/><rect x="5" y="19" width="7" height="15" rx="3" stroke={c} strokeWidth="2"/><rect x="36" y="19" width="7" height="15" rx="3" fill={c} opacity="0.2"/><rect x="36" y="19" width="7" height="15" rx="3" stroke={c} strokeWidth="2"/><path d="M20 10 L24 6 L28 10" stroke={c} strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.6"/><path d="M24 6 L24 14" stroke={c} strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/></svg>,
+  Chaise:({s=32,c="#1a1a1a"})=><svg width={s} height={s} viewBox="0 0 48 48" fill="none"><rect x="10" y="22" width="28" height="5" rx="2.5" fill={c} opacity="0.15"/><rect x="10" y="22" width="28" height="5" rx="2.5" stroke={c} strokeWidth="2"/><rect x="13" y="10" width="22" height="14" rx="3" fill={c} opacity="0.1"/><rect x="13" y="10" width="22" height="14" rx="3" stroke={c} strokeWidth="2"/><line x1="14" y1="27" x2="11" y2="42" stroke={c} strokeWidth="2" strokeLinecap="round"/><line x1="34" y1="27" x2="37" y2="42" stroke={c} strokeWidth="2" strokeLinecap="round"/><line x1="14" y1="27" x2="16" y2="42" stroke={c} strokeWidth="2" strokeLinecap="round"/><line x1="34" y1="27" x2="32" y2="42" stroke={c} strokeWidth="2" strokeLinecap="round"/><line x1="13" y1="35" x2="35" y2="35" stroke={c} strokeWidth="1.5" strokeLinecap="round" opacity="0.4"/></svg>,
+  Table:({s=32,c="#1a1a1a"})=><svg width={s} height={s} viewBox="0 0 48 48" fill="none"><rect x="4" y="18" width="40" height="6" rx="3" fill={c} opacity="0.15"/><rect x="4" y="18" width="40" height="6" rx="3" stroke={c} strokeWidth="2"/><line x1="12" y1="24" x2="10" y2="40" stroke={c} strokeWidth="2.5" strokeLinecap="round"/><line x1="36" y1="24" x2="38" y2="40" stroke={c} strokeWidth="2.5" strokeLinecap="round"/><line x1="12" y1="24" x2="14" y2="40" stroke={c} strokeWidth="2.5" strokeLinecap="round"/><line x1="36" y1="24" x2="34" y2="40" stroke={c} strokeWidth="2.5" strokeLinecap="round"/><rect x="10" y="33" width="28" height="3" rx="1.5" fill={c} opacity="0.15" stroke={c} strokeWidth="1.5"/></svg>,
+  TableRepas:({s=32,c="#1a1a1a"})=><svg width={s} height={s} viewBox="0 0 48 48" fill="none"><rect x="2" y="16" width="44" height="7" rx="3" fill={c} opacity="0.15"/><rect x="2" y="16" width="44" height="7" rx="3" stroke={c} strokeWidth="2"/><line x1="9" y1="23" x2="7" y2="42" stroke={c} strokeWidth="2.5" strokeLinecap="round"/><line x1="9" y1="23" x2="11" y2="42" stroke={c} strokeWidth="2.5" strokeLinecap="round"/><line x1="39" y1="23" x2="37" y2="42" stroke={c} strokeWidth="2.5" strokeLinecap="round"/><line x1="39" y1="23" x2="41" y2="42" stroke={c} strokeWidth="2.5" strokeLinecap="round"/><line x1="10" y1="34" x2="38" y2="34" stroke={c} strokeWidth="1.5" strokeLinecap="round" opacity="0.4"/><rect x="18" y="6" width="12" height="7" rx="2" fill={c} opacity="0.1" stroke={c} strokeWidth="1.5"/></svg>,
+  Truck:({s=28,c="#1a1a1a"})=><svg width={s} height={s} viewBox="0 0 48 48" fill="none"><rect x="2" y="16" width="28" height="20" rx="3" fill={c} opacity="0.08"/><rect x="2" y="16" width="28" height="20" rx="3" stroke={c} strokeWidth="2"/><path d="M30 22 L30 36 L46 36 L46 26 L40 22 Z" fill={c} opacity="0.12"/><path d="M30 22 L30 36 L46 36 L46 26 L40 22 Z" stroke={c} strokeWidth="2"/><circle cx="10" cy="38" r="4" fill="white" stroke={c} strokeWidth="2"/><circle cx="10" cy="38" r="1.5" fill={c}/><circle cx="36" cy="38" r="4" fill="white" stroke={c} strokeWidth="2"/><circle cx="36" cy="38" r="1.5" fill={c}/></svg>,
+  MapPin:({s=18,c="#666"})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" stroke={c} strokeWidth="2"/><circle cx="12" cy="10" r="3" stroke={c} strokeWidth="2"/></svg>,
+  Stairs:({s=18,c="#666"})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none"><path d="M3 20 L3 16 L7 16 L7 12 L11 12 L11 8 L15 8 L15 4 L21 4 L21 20 Z" stroke={c} strokeWidth="2" strokeLinejoin="round" fill={c} fillOpacity="0.08"/></svg>,
+  Search:({s=17,c="#999"})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="8" stroke={c} strokeWidth="2"/><line x1="21" y1="21" x2="16.65" y2="16.65" stroke={c} strokeWidth="2" strokeLinecap="round"/></svg>,
+  RouteOk:({s=22,c="#27AE60"})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill={c} fillOpacity="0.12" stroke={c} strokeWidth="2"/><polyline points="8 12 11 15 16 9" stroke={c} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>,
+  RouteWarn:({s=22,c="#C0272D"})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill={c} fillOpacity="0.12" stroke={c} strokeWidth="2"/><line x1="12" y1="8" x2="12" y2="13" stroke={c} strokeWidth="2.5" strokeLinecap="round"/><circle cx="12" cy="16.5" r="1.2" fill={c}/></svg>,
+  Spinner:({s=17,c="#999"})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none" style={{animation:"spin 0.8s linear infinite"}}><circle cx="12" cy="12" r="10" stroke={c} strokeWidth="3" strokeOpacity="0.15"/><path d="M12 2 A10 10 0 0 1 22 12" stroke={c} strokeWidth="3" strokeLinecap="round"/></svg>,
+  ChevDown:({s=18,c="#999"})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none"><polyline points="6 9 12 15 18 9" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>,
+  Reset:({s=15,c="#999"})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" stroke={c} strokeWidth="2" strokeLinecap="round"/><path d="M3 3v5h5" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>,
+  Receipt:({s=18,c="#666"})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 3 2V2l-3 2-3-2-3 2-3-2-3 2z" stroke={c} strokeWidth="2" strokeLinejoin="round"/><line x1="8" y1="9" x2="16" y2="9" stroke={c} strokeWidth="2" strokeLinecap="round"/><line x1="8" y1="13" x2="14" y2="13" stroke={c} strokeWidth="2" strokeLinecap="round"/></svg>,
+  Trash:({s=18,c="#C0272D"})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none"><polyline points="3 6 5 6 21 6" stroke={c} strokeWidth="2" strokeLinecap="round"/><path d="M19 6l-1 14H6L5 6" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M10 11v6M14 11v6" stroke={c} strokeWidth="2" strokeLinecap="round"/><path d="M9 6V4h6v2" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>,
+};
+
+const PRODUCTS=[
+  {id:"canape_droit",label:"Canapé droit",     Icon:IC.CanapeDroit, type:"canape",   tarifBase:85,tarifSup:20,installPrice:20, installLabel:"Montage"},
+  {id:"canape_l",    label:"Canapé en L",       Icon:IC.CanapeL,     type:"canape",   tarifBase:85,tarifSup:20,installPrice:25, installLabel:"Montage"},
+  {id:"canape_pano", label:"Canapé panoramique",Icon:IC.CanapePano,  type:"canape",   tarifBase:85,tarifSup:20,installPrice:35, installLabel:"Montage"},
+  {id:"rapido",      label:"Canapé Rapido",     Icon:IC.Rapido,      type:"rapido",   tarifBase:85,tarifSup:20,installPrice:20, installLabel:"Montage"},
+  {id:"matelas",     label:"Matelas / Sommier", Icon:IC.Matelas,     type:"literie",  tarifBase:40,tarifSup:10,installPrice:null},
+  {id:"litcoffre",   label:"Lit coffre",        Icon:IC.LitCoffre,   type:"litcoffre",tarifBase:40,tarifSup:20,installPrice:40, installLabel:"Installation"},
+  {id:"litsup",      label:"Lit superposé",     Icon:IC.LitSup,      type:"litcoffre",tarifBase:40,tarifSup:20,installPrice:40, installLabel:"Installation"},
+  {id:"clicclac",    label:"Clic Clac",         Icon:IC.ClicClac,    type:"clicclac", tarifBase:40,tarifSup:20,installPrice:40, installLabel:"Montage"},
+  {id:"chaise",      label:"Chaises",           Icon:IC.Chaise,      type:"chaise",   tarifBase:35,tarifSup:3, installPrice:5,  installLabel:"Installation"},
+  {id:"table",       label:"Tables basses",     Icon:IC.Table,       type:"chaise",   tarifBase:35,tarifSup:3, installPrice:10, installLabel:"Installation"},
+  {id:"tablerepas",  label:"Table à manger",    Icon:IC.TableRepas,  type:"tablerepas",tarifBase:40,tarifSup:20,installPrice:10,installLabel:"Montage"},
+];
+const CATEGORIES=[
+  {key:"canapes",label:"Canapés",         ids:["canape_droit","canape_l","canape_pano"]},
+  {key:"rapido", label:"Rapido",          ids:["rapido"]},
+  {key:"literie",label:"Literie",         ids:["matelas","litcoffre","litsup","clicclac"]},
+  {key:"autres", label:"Chaises & Tables",ids:["chaise","table","tablerepas"]},
+];
+
+// ── Carte SVG ────────────────────────────────────────
+function MapSVG({distResult,adresse}){
+  const W=600,H=240;
+  const{destLat,destLng,boundLat,boundLng,km,enSupplement}=distResult;
+  const color=enSupplement>0?ROUGE:"#27AE60";
+  const allLats=[...PARIS_BOUNDARY.map(p=>p.lat),destLat,boundLat];
+  const allLngs=[...PARIS_BOUNDARY.map(p=>p.lng),destLng,boundLng];
+  const mg=0.08;
+  const minLa=Math.min(...allLats)-mg,maxLa=Math.max(...allLats)+mg;
+  const minLn=Math.min(...allLngs)-mg,maxLn=Math.max(...allLngs)+mg;
+  const toX=ln=>((ln-minLn)/(maxLn-minLn))*W;
+  const toY=la=>H-((la-minLa)/(maxLa-minLa))*H;
+  const pts=PARIS_BOUNDARY.map(p=>`${toX(p.lng)},${toY(p.lat)}`).join(" ");
+  const dx=toX(destLng),dy=toY(destLat),bx=toX(boundLng),by=toY(boundLat);
+  const mx=(dx+bx)/2,my=(dy+by)/2;
+  const villes=VILLES_IDF.filter(v=>v.lat>=minLa&&v.lat<=maxLa&&v.lng>=minLn&&v.lng<=maxLn).slice(0,16);
+  return(
+    <div style={{marginTop:12,borderRadius:12,overflow:"hidden",border:`1.5px solid ${BORDER}`,background:"#F8F9FF",animation:"resultIn 0.4s ease"}}>
+      <div style={{padding:"8px 14px",display:"flex",gap:16,borderBottom:`1px solid ${BORDER}`,background:"white"}}>
+        <div style={{display:"flex",alignItems:"center",gap:5}}><div style={{width:8,height:8,borderRadius:"50%",background:color}}/><span style={{fontSize:10,color:TEXT_MUTED}}>Destination</span></div>
+        <div style={{display:"flex",alignItems:"center",gap:5}}><div style={{width:8,height:8,borderRadius:"50%",background:GOLD}}/><span style={{fontSize:10,color:TEXT_MUTED}}>Périphérique</span></div>
+        <span style={{fontSize:10,color:TEXT_MUTED,marginLeft:"auto"}}>© OpenStreetMap</span>
+      </div>
+      <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{display:"block"}}>
+        <rect width={W} height={H} fill="#F0F4FF"/>
+        {[0.25,0.5,0.75].map(t=><g key={t}><line x1={W*t} y1={0} x2={W*t} y2={H} stroke="rgba(0,0,0,0.04)" strokeWidth="1"/><line x1={0} y1={H*t} x2={W} y2={H*t} stroke="rgba(0,0,0,0.04)" strokeWidth="1"/></g>)}
+        {villes.map((v,i)=><text key={i} x={toX(v.lng)} y={toY(v.lat)} fontSize="8" fill="rgba(0,0,0,0.25)" textAnchor="middle" fontFamily="DM Sans,sans-serif">{v.nom}</text>)}
+        <polygon points={pts} fill="rgba(192,39,45,0.05)" stroke="rgba(192,39,45,0.3)" strokeWidth="1.5" strokeDasharray="4 3"/>
+        <line x1={bx} y1={by} x2={dx} y2={dy} stroke={color} strokeWidth="2" strokeDasharray="6 4" opacity="0.8"/>
+        <circle cx={bx} cy={by} r="7" fill={GOLD} stroke="white" strokeWidth="2"/><circle cx={bx} cy={by} r="3" fill="white"/>
+        <circle cx={dx} cy={dy} r="13" fill={color} opacity="0.12"/>
+        <circle cx={dx} cy={dy} r="8" fill={color} stroke="white" strokeWidth="2.5"/><circle cx={dx} cy={dy} r="3" fill="white"/>
+        <rect x={mx-20} y={my-11} width="40" height="20" rx="10" fill={color}/>
+        <text x={mx} y={my+4} textAnchor="middle" fontSize="10" fontWeight="700" fill="white" fontFamily="Bebas Neue,sans-serif" letterSpacing="1">{km}km</text>
+        <rect x={Math.min(dx+12,W-120)} y={dy-12} width={Math.min(adresse.length*4.5+14,130)} height="18" rx="5" fill="white" stroke={color} strokeWidth="1" opacity="0.95"/>
+        <text x={Math.min(dx+19,W-113)} y={dy+1} fontSize="8.5" fill={TEXT} fontFamily="DM Sans,sans-serif" fontWeight="600">{adresse.length>22?adresse.slice(0,22)+"…":adresse}</text>
+      </svg>
+    </div>
+  );
+}
+
+// ── Composant principal ──────────────────────────────
+function App(){
+  const[qtys,setQtys]=useState({});
+  const[installs,setInstalls]=useState({});
+  const[kmSup,setKmSup]=useState(0);
+  const[etageSup,setEtageSup]=useState(0);
+  const[activeTab,setActiveTab]=useState("canapes");
+  const[showDetail,setShowDetail]=useState(false);
+  const[history,setHistory]=useState([]);
+  const[showHistory,setShowHistory]=useState(false);
+  const[clientName,setClientName]=useState("");
+  const[adresse,setAdresse]=useState("");
+  const[suggestions,setSuggestions]=useState([]);
+  const[loadingSug,setLoadingSug]=useState(false);
+  const[distResult,setDistResult]=useState(null);
+  const[loadingDist,setLoadingDist]=useState(false);
+  const[adresseError,setAdresseError]=useState(null);
+  const[copied,setCopied]=useState(false);
+  // Encombrants : {id: qty}
+  const[encombrants,setEncombrants]=useState({petit:0,lourd:0,volum:0});
+  const debounceRef=useRef(null);
+
+  const setQty=(id,v)=>{const val=Math.max(0,v);setQtys(p=>({...p,[id]:val}));setInstalls(p=>({...p,[id]:Math.min(p[id]||0,val)}));};
+  const setInstallQty=(id,v,max)=>setInstalls(p=>({...p,[id]:Math.min(max,Math.max(0,v))}));
+  const setEnc=(id,v)=>setEncombrants(p=>({...p,[id]:Math.max(0,v)}));
+
+  const result=useMemo(()=>{
+    const li=PRODUCTS.map(p=>({...p,qty:qtys[p.id]||0}));
+    const{total:livTotal,details:livDetails}=calculerLivraison(li);
+    let instTotal=0;const instDetails=[];
+    PRODUCTS.forEach(p=>{const qty=qtys[p.id]||0,instQty=installs[p.id]||0;if(p.installPrice&&instQty>0&&qty>0){const m=instQty*p.installPrice;instTotal+=m;instDetails.push({label:`${p.installLabel} — ${p.label} ×${instQty}`,montant:m});}});
+    let supTotal=0;const supDetails=[];
+    if(kmSup>0&&livTotal>0){supTotal+=kmSup*2;supDetails.push({label:`Banlieue +${kmSup}km`,montant:kmSup*2});}
+    if(etageSup>0&&livTotal>0){supTotal+=etageSup*5;supDetails.push({label:`Étages ×${etageSup}`,montant:etageSup*5});}
+    // Encombrants
+    let encTotal=0;const encDetails=[];
+    ENCOMBRANT_OPTIONS.forEach(opt=>{const qty=encombrants[opt.id]||0;if(qty>0){const m=qty*opt.prix;encTotal+=m;encDetails.push({label:`${opt.label} ×${qty}`,montant:m,color:opt.color});}});
+    return{livTotal,livDetails,instTotal,instDetails,supTotal,supDetails,encTotal,encDetails,total:livTotal+instTotal+supTotal+encTotal};
+  },[qtys,installs,kmSup,etageSup,encombrants]);
+
+  const totalItems=Object.values(qtys).reduce((s,v)=>s+(v||0),0);
+  const hasProducts=totalItems>0;
+  const totalEnc=Object.values(encombrants).reduce((s,v)=>s+(v||0),0);
+
+  useEffect(()=>{try{const d=localStorage.getItem("cb_history");if(d)setHistory(JSON.parse(d));}catch(e){}}, []);
+
+  const saveToHistory=()=>{
+    if(!hasProducts&&totalEnc===0)return null;
+    const entry={id:Date.now(),date:new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}),dateDay:new Date().toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}),client:clientName||"Client",adresse:adresse||null,km:distResult?.km||null,produits:PRODUCTS.filter(p=>(qtys[p.id]||0)>0).map(p=>({label:p.label,qty:qtys[p.id],install:installs[p.id]||0})),encombrants:ENCOMBRANT_OPTIONS.filter(o=>(encombrants[o.id]||0)>0).map(o=>({label:o.label,qty:encombrants[o.id]})),livraison:result.livTotal,installation:result.instTotal,supplements:result.supTotal,encombrant:result.encTotal,total:result.total};
+    const newH=[entry,...history].slice(0,10);
+    setHistory(newH);try{localStorage.setItem("cb_history",JSON.stringify(newH));}catch(e){}
+    return entry;
+  };
+
+  const copyDevis=(entry)=>{
+    if(!entry)return;
+    const lines=[`Devis — ${entry.client}`,""];
+    if(entry.produits.length>0){lines.push("📦 Produits :");entry.produits.forEach(p=>lines.push(`  • ${p.label} ×${p.qty}${p.install>0?" (montage ×"+p.install+")":""}`));}
+    if(entry.encombrants&&entry.encombrants.length>0){lines.push("");lines.push("🗑 Encombrants :");entry.encombrants.forEach(e=>lines.push(`  • ${e.label} ×${e.qty}`));}
+    lines.push("");
+    if(entry.livraison>0)lines.push(`🚚 Livraison : ${entry.livraison}€`);
+    if(entry.installation>0)lines.push(`🔧 Installation : ${entry.installation}€`);
+    if(entry.supplements>0)lines.push(`📍 Suppléments : ${entry.supplements}€`);
+    if(entry.encombrant>0)lines.push(`🗑 Encombrants : ${entry.encombrant}€`);
+    lines.push(`\nTOTAL : ${entry.total}€`);
+    if(entry.adresse)lines.push(`📍 ${entry.adresse} (${entry.km}km)`);
+    navigator.clipboard?.writeText(lines.join("\n")).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2000);}).catch(()=>{});
+  };
+
+  const reset=()=>{setQtys({});setInstalls({});setKmSup(0);setEtageSup(0);setShowDetail(false);setAdresse("");setDistResult(null);setSuggestions([]);setAdresseError(null);setEncombrants({petit:0,lourd:0,volum:0});};
+
+  const calcDistance=(query)=>{
+    setLoadingDist(true);setDistResult(null);setAdresseError(null);setSuggestions([]);
+    const q=query.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    const ville=VILLES_IDF.find(v=>q.includes(v.nom.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")));
+    if(ville){const{pt:best,dist}=closestBoundaryPt(ville.lat,ville.lng);const km=Math.round(dist),enSup=Math.max(0,km-LIMITE_KM);setDistResult({km,enSupplement:enSup,cout:enSup*2,destLat:ville.lat,destLng:ville.lng,boundLat:best.lat,boundLng:best.lng});setKmSup(enSup>0?enSup:0);}
+    else setAdresseError("Ville non reconnue. Essaie : Versailles, Meaux, Rambouillet...");
+    setLoadingDist(false);
+  };
+
+  const handleAdresseChange=(val)=>{setAdresse(val);setDistResult(null);setAdresseError(null);clearTimeout(debounceRef.current);if(!val||val.length<2){setSuggestions([]);return;}debounceRef.current=setTimeout(()=>{const q=val.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");setSuggestions(VILLES_IDF.filter(v=>v.nom.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(q)).slice(0,5).map(v=>({description:v.nom})));},250);};
+
+  // ── Sous-composants ──────────────────────────────
+  const Counter=({id})=>{
+    const v=qtys[id]||0;
+    const[bump,setBump]=useState(false);
+    const plus=()=>{setQty(id,v+1);setBump(true);setTimeout(()=>setBump(false),220);};
+    return(
+      <div style={{display:"flex",alignItems:"center",gap:8}}>
+        <button className="btn-minus" onClick={()=>setQty(id,v-1)} style={{width:34,height:34,borderRadius:8,border:`1.5px solid ${v>0?ROUGE:BORDER}`,background:v>0?"rgba(192,39,45,0.06)":"white",cursor:"pointer",color:v>0?ROUGE:TEXT_MUTED,fontSize:20,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700}}>−</button>
+        <span key={v} className={bump?"qty-bump":""} style={{minWidth:26,textAlign:"center",fontWeight:800,fontSize:18,color:v>0?ROUGE:TEXT_MUTED,fontFamily:"'DM Mono',monospace",display:"inline-block"}}>{v}</span>
+        <div style={{position:"relative"}}>
+          {bump&&<div style={{position:"absolute",inset:0,borderRadius:8,background:ROUGE,animation:"ripple 0.4s ease forwards",pointerEvents:"none"}}/>}
+          <button className="btn-plus" onClick={plus} style={{width:34,height:34,borderRadius:8,border:"none",background:ROUGE,cursor:"pointer",color:"white",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,fontWeight:700,position:"relative",zIndex:1,boxShadow:v>0?`0 2px 12px ${ROUGE_GLOW}`:"none"}}>+</button>
+        </div>
+      </div>
+    );
+  };
+
+  const SmallCounter=({val,onMinus,onPlus,max})=>{
+    const[bump,setBump]=useState(false);
+    const plus=()=>{onPlus();setBump(true);setTimeout(()=>setBump(false),220);};
+    return(
+      <div style={{display:"flex",alignItems:"center",gap:6}}>
+        <button onClick={onMinus} style={{width:28,height:28,borderRadius:7,border:`1.5px solid ${val>0?ROUGE:BORDER}`,background:val>0?"rgba(192,39,45,0.06)":"white",cursor:"pointer",color:val>0?ROUGE:TEXT_MUTED,fontSize:16,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,transition:"all .15s"}}>−</button>
+        <span key={val} className={bump?"qty-bump":""} style={{minWidth:20,textAlign:"center",fontWeight:800,fontSize:15,color:val>0?ROUGE:TEXT_MUTED,fontFamily:"'DM Mono',monospace",display:"inline-block"}}>{val}</span>
+        <div style={{position:"relative"}}>
+          {bump&&<div style={{position:"absolute",inset:0,borderRadius:7,background:ROUGE,animation:"ripple 0.35s ease forwards",pointerEvents:"none"}}/>}
+          <button onClick={plus} disabled={max!==undefined&&val>=max} style={{width:28,height:28,borderRadius:7,border:"none",background:max!==undefined&&val>=max?"#ddd":ROUGE,cursor:max!==undefined&&val>=max?"not-allowed":"pointer",color:"white",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:700,position:"relative",zIndex:1,transition:"all .15s"}}>+</button>
+        </div>
+      </div>
+    );
+  };
+
+  const ProductCard=({product})=>{
+    const qty=qtys[product.id]||0,instQty=installs[product.id]||0,active=qty>0,hasInst=product.installPrice&&qty>0;
+    const{Icon}=product;
+    return(
+      <div className="pcard" style={{background:active?"rgba(192,39,45,0.03)":WHITE,borderRadius:14,border:`1.5px solid ${active?ROUGE:BORDER}`,padding:"18px",transition:"all .25s",boxShadow:active?`0 2px 20px rgba(192,39,45,0.1)`:"0 1px 4px rgba(0,0,0,0.06)",position:"relative",overflow:"hidden"}}>
+        {active&&<div style={{position:"absolute",top:0,left:0,right:0,height:3,background:`linear-gradient(90deg,${ROUGE},#E8834A,transparent)`,animation:"slideRight .3s ease"}}/>}
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:hasInst?14:0}}>
+          <div style={{display:"flex",alignItems:"center",gap:11}}>
+            <div style={{width:50,height:50,borderRadius:13,background:active?"rgba(192,39,45,0.08)":BG,display:"flex",alignItems:"center",justifyContent:"center",border:`1px solid ${active?ROUGE_GLOW:BORDER}`,transition:"all .2s"}}>
+              <Icon s={28} c={active?ROUGE:TEXT_MUTED}/>
+            </div>
+            <div>
+              <div style={{fontWeight:700,fontSize:14,color:active?TEXT:TEXT_DIM}}>{product.label}</div>
+              <div style={{fontSize:11,color:TEXT_MUTED,marginTop:2,display:"flex",gap:6}}>
+                <span>Base <span style={{color:ROUGE,fontWeight:700}}>{product.tarifBase}€</span></span>
+                {product.installPrice&&<span>· Montage <span style={{color:GOLD,fontWeight:600}}>{product.installPrice}€</span></span>}
+              </div>
+            </div>
+          </div>
+          <Counter id={product.id}/>
+        </div>
+        {hasInst&&(
+          <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:instQty>0?"rgba(192,39,45,0.05)":BG,borderRadius:10,border:`1px solid ${instQty>0?ROUGE_GLOW:BORDER}`,transition:"all .2s"}}>
+            <div style={{flex:1}}>
+              <div style={{fontSize:12,color:instQty>0?TEXT:TEXT_DIM,fontWeight:600}}>{product.installLabel}</div>
+              <div style={{fontSize:11,color:TEXT_MUTED,marginTop:1}}>+{product.installPrice}€ / unité</div>
+            </div>
+            <SmallCounter val={instQty} onMinus={()=>setInstallQty(product.id,instQty-1,qty)} onPlus={()=>setInstallQty(product.id,instQty+1,qty)} max={qty}/>
+            {instQty>0&&<span style={{fontSize:13,fontWeight:800,color:GOLD,fontFamily:"'DM Mono'",minWidth:38,textAlign:"right"}}>{instQty*product.installPrice}€</span>}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const SectionCard=({icon,title,accent,children})=>(
+    <div style={{background:WHITE,borderRadius:14,border:`1px solid ${BORDER}`,marginBottom:14,overflow:"hidden",boxShadow:"0 1px 4px rgba(0,0,0,0.05)"}}>
+      <div style={{padding:"13px 18px",borderBottom:`1px solid ${BORDER}`,display:"flex",alignItems:"center",gap:9,background:accent?`rgba(192,39,45,0.02)`:WHITE}}>
+        <span style={{fontSize:16}}>{icon}</span>
+        <span style={{fontWeight:700,fontSize:13,color:accent||TEXT}}>{title}</span>
+      </div>
+      <div style={{padding:"16px 18px"}}>{children}</div>
+    </div>
+  );
+
+  const currentCat=CATEGORIES.find(c=>c.key===activeTab);
+
+  return(
+    <div style={{fontFamily:"'DM Sans',sans-serif",minHeight:"100vh",background:BG,color:TEXT,paddingBottom:100}}>
+
+      {/* HEADER */}
+      <header style={{background:WHITE,borderBottom:`1px solid ${BORDER}`,padding:"0 20px",height:62,display:"flex",alignItems:"center",justifyContent:"space-between",position:"sticky",top:0,zIndex:50,boxShadow:"0 1px 8px rgba(0,0,0,0.06)"}}>
+        <div style={{display:"flex",alignItems:"center",gap:12}}>
+          <div style={{background:`linear-gradient(135deg,${ROUGE_DARK},${ROUGE})`,borderRadius:11,width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 3px 12px ${ROUGE_GLOW}`}}>
+            <IC.Truck s={24} c="white"/>
+          </div>
+          <div>
+            <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:22,letterSpacing:2,color:ROUGE,lineHeight:1}}>ÇA BRADE !</div>
+            <div style={{fontSize:9,color:TEXT_MUTED,letterSpacing:2,textTransform:"uppercase"}}>Livraison & Installation</div>
+          </div>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:8}}>
+          <button onClick={()=>setShowHistory(s=>!s)} style={{display:"flex",alignItems:"center",gap:5,padding:"7px 13px",borderRadius:8,border:`1.5px solid ${showHistory?ROUGE:BORDER}`,background:showHistory?"rgba(192,39,45,0.06)":WHITE,color:showHistory?ROUGE:TEXT_DIM,cursor:"pointer",fontSize:12,fontWeight:600,transition:"all .2s",position:"relative"}}>
+            🕑 Historique
+            {history.length>0&&<span style={{position:"absolute",top:-5,right:-5,background:ROUGE,color:"white",borderRadius:"50%",width:15,height:15,fontSize:9,fontWeight:800,display:"flex",alignItems:"center",justifyContent:"center"}}>{history.length}</span>}
+          </button>
+          {(hasProducts||totalEnc>0)&&<button onClick={reset} style={{display:"flex",alignItems:"center",gap:5,padding:"7px 13px",borderRadius:8,border:`1.5px solid ${BORDER}`,background:WHITE,color:TEXT_DIM,cursor:"pointer",fontSize:12,fontWeight:600}}><IC.Reset/>Reset</button>}
+        </div>
+      </header>
+
+      <div style={{maxWidth:880,margin:"0 auto",padding:"20px 16px"}}>
+
+        {/* CLIENT + SAVE */}
+        <div style={{display:"flex",gap:10,marginBottom:18,alignItems:"center"}}>
+          <input value={clientName} onChange={e=>setClientName(e.target.value)} placeholder="👤 Nom du client (optionnel)"
+            style={{flex:1,padding:"11px 14px",borderRadius:10,border:`1.5px solid ${BORDER}`,background:WHITE,color:TEXT,fontSize:13,transition:"all .2s"}}/>
+          <button onClick={()=>{const e=saveToHistory();copyDevis(e);}} disabled={!hasProducts&&totalEnc===0}
+            style={{padding:"11px 18px",borderRadius:10,border:"none",background:(hasProducts||totalEnc>0)?ROUGE:"#ddd",color:"white",cursor:(hasProducts||totalEnc>0)?"pointer":"not-allowed",fontWeight:700,fontSize:13,whiteSpace:"nowrap",transition:"all .2s",boxShadow:(hasProducts||totalEnc>0)?`0 3px 12px ${ROUGE_GLOW}`:"none",display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
+            {copied?"✅ Copié !":"💾 Sauver & Copier"}
+          </button>
+        </div>
+
+        {/* HISTORIQUE */}
+        {showHistory&&(
+          <div style={{background:WHITE,borderRadius:14,border:`1px solid ${BORDER}`,marginBottom:18,overflow:"hidden",animation:"fadeUp .3s ease",boxShadow:"0 2px 12px rgba(0,0,0,0.06)"}}>
+            <div style={{padding:"13px 18px",borderBottom:`1px solid ${BORDER}`,display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+              <span style={{fontWeight:700,fontSize:13}}>🕑 Historique des calculs</span>
+              {history.length>0&&<button onClick={()=>{setHistory([]);try{localStorage.removeItem("cb_history");}catch(e){}}} style={{fontSize:11,color:TEXT_MUTED,background:"transparent",border:`1px solid ${BORDER}`,borderRadius:6,padding:"3px 10px",cursor:"pointer",display:"flex",alignItems:"center",gap:4}}><IC.Trash s={13}/>Effacer</button>}
+            </div>
+            {history.length===0?<div style={{padding:"28px",textAlign:"center",color:TEXT_MUTED,fontSize:13}}>Aucun calcul sauvegardé</div>:(
+              history.map((entry,i)=>(
+                <div key={entry.id} style={{padding:"12px 18px",borderBottom:i<history.length-1?`1px solid ${BORDER}`:"none",display:"flex",alignItems:"center",gap:12,cursor:"pointer",transition:"background .15s"}}
+                  onClick={()=>{const nq={},ni={};entry.produits.forEach(p=>{const pr=PRODUCTS.find(x=>x.label===p.label);if(pr){nq[pr.id]=p.qty;if(p.install>0)ni[pr.id]=p.install;}});setQtys(nq);setInstalls(ni);if(entry.client!=="Client")setClientName(entry.client);if(entry.adresse)setAdresse(entry.adresse);setShowHistory(false);}}
+                  onMouseEnter={e=>e.currentTarget.style.background=BG}
+                  onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+                  <div style={{textAlign:"center",minWidth:34,flexShrink:0}}>
+                    <div style={{fontSize:12,fontWeight:700,color:ROUGE}}>{entry.dateDay}</div>
+                    <div style={{fontSize:10,color:TEXT_MUTED}}>{entry.date}</div>
+                  </div>
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{fontWeight:700,fontSize:13}}>{entry.client}</div>
+                    <div style={{fontSize:11,color:TEXT_MUTED,marginTop:1,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{entry.produits.map(p=>`${p.label} ×${p.qty}`).join(" · ")}</div>
+                    {entry.adresse&&<div style={{fontSize:10,color:TEXT_MUTED,marginTop:1}}>📍 {entry.adresse} · {entry.km}km</div>}
+                  </div>
+                  <div style={{textAlign:"right",flexShrink:0}}>
+                    <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,color:ROUGE,letterSpacing:1,lineHeight:1}}>{entry.total}€</div>
+                    {entry.encombrant>0&&<div style={{fontSize:10,color:"#E67E22"}}>+🗑{entry.encombrant}€</div>}
+                  </div>
+                  <div style={{color:TEXT_MUTED,fontSize:14}}>↩</div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* TABS */}
+        <div style={{display:"flex",gap:8,marginBottom:18,overflowX:"auto",paddingBottom:2}}>
+          {CATEGORIES.map(cat=>{
+            const count=cat.ids.reduce((s,id)=>s+(qtys[id]||0),0),active=activeTab===cat.key;
+            return(
+              <button key={cat.key} className="tab-btn" onClick={()=>setActiveTab(cat.key)}
+                style={{padding:"9px 18px",borderRadius:10,border:`1.5px solid ${active?ROUGE:BORDER}`,background:active?"rgba(192,39,45,0.06)":WHITE,color:active?ROUGE:TEXT_DIM,cursor:"pointer",fontSize:13,fontWeight:active?700:500,whiteSpace:"nowrap",display:"flex",alignItems:"center",gap:7,boxShadow:active?`0 2px 10px rgba(192,39,45,0.12)`:"none"}}>
+                {cat.label}
+                {count>0&&<span key={count} style={{background:ROUGE,color:"white",borderRadius:6,padding:"1px 7px",fontSize:11,fontWeight:800,animation:"popIn .22s ease",display:"inline-block"}}>{count}</span>}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* GRILLE PRODUITS */}
+        <div key={activeTab} style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(250px,1fr))",gap:12,marginBottom:18}}>
+          {currentCat.ids.map(id=><ProductCard key={id} product={PRODUCTS.find(p=>p.id===id)}/>)}
+        </div>
+
+        {/* ADRESSE */}
+        <SectionCard icon="📍" title="Adresse de livraison" accent={ROUGE}>
+          <div style={{display:"flex",gap:10,position:"relative"}}>
+            <div style={{position:"relative",flex:1}}>
+              <div style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",pointerEvents:"none"}}>
+                {loadingSug?<IC.Spinner s={15} c={ROUGE}/>:<IC.Search s={15}/>}
+              </div>
+              <input value={adresse} onChange={e=>handleAdresseChange(e.target.value)}
+                onKeyDown={e=>{if(e.key==="Enter"&&adresse.trim())calcDistance(adresse.trim());}}
+                placeholder="Ex: Versailles, Meaux..."
+                style={{width:"100%",boxSizing:"border-box",padding:"11px 12px 11px 36px",borderRadius:10,border:`1.5px solid ${adresseError?ROUGE:distResult?"rgba(39,174,96,0.4)":BORDER}`,background:BG,color:TEXT,fontSize:14,transition:"all .2s"}}/>
+            </div>
+            <button onClick={()=>{if(adresse.trim())calcDistance(adresse.trim());}} disabled={!adresse.trim()||loadingDist}
+              style={{padding:"0 18px",borderRadius:10,border:"none",background:adresse.trim()&&!loadingDist?ROUGE:"#ddd",color:"white",cursor:adresse.trim()&&!loadingDist?"pointer":"not-allowed",fontWeight:700,fontSize:13,display:"flex",alignItems:"center",gap:6,whiteSpace:"nowrap",transition:"all .2s",boxShadow:adresse.trim()&&!loadingDist?`0 3px 12px ${ROUGE_GLOW}`:"none",flexShrink:0}}>
+              {loadingDist?<IC.Spinner s={15} c="white"/>:<IC.Search s={15} c="white"/>}{loadingDist?"...":"Calculer"}
+            </button>
+          </div>
+          {suggestions.length>0&&(
+            <div style={{position:"absolute",left:0,right:0,zIndex:200,background:WHITE,border:`1px solid ${BORDER}`,borderRadius:12,overflow:"hidden",boxShadow:"0 8px 24px rgba(0,0,0,0.1)",marginTop:4}}>
+              {suggestions.map((s,i)=>(
+                <div key={i} className="sugg-item" onClick={()=>{setAdresse(s.description);calcDistance(s.description);setSuggestions([]);}}
+                  style={{padding:"11px 16px",cursor:"pointer",fontSize:13,color:TEXT_DIM,borderBottom:i<suggestions.length-1?`1px solid ${BORDER}`:"none",display:"flex",alignItems:"center",gap:9,transition:"all .15s"}}>
+                  <IC.MapPin s={13}/><span style={{fontWeight:500,color:TEXT}}>{s.description}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {distResult&&(
+            <div style={{marginTop:12,borderRadius:12,overflow:"hidden",border:`1.5px solid ${distResult.enSupplement>0?ROUGE_GLOW:"rgba(39,174,96,0.3)"}`,animation:"resultIn .3s ease"}}>
+              <div style={{background:distResult.enSupplement>0?"rgba(192,39,45,0.04)":"rgba(39,174,96,0.04)",padding:"12px 14px",display:"flex",alignItems:"center",gap:12}}>
+                {distResult.enSupplement>0?<IC.RouteWarn s={22}/>:<IC.RouteOk s={22}/>}
+                <div style={{flex:1}}>
+                  <div style={{fontSize:13,fontWeight:700}}>{adresse}</div>
+                  <div style={{fontSize:11,color:TEXT_MUTED,marginTop:1}}>Depuis le périphérique parisien</div>
+                </div>
+                <div style={{textAlign:"center",background:distResult.enSupplement>0?ROUGE:"rgba(39,174,96,0.15)",borderRadius:10,padding:"7px 13px",minWidth:62,flexShrink:0}}>
+                  <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:28,lineHeight:1,color:distResult.enSupplement>0?"white":"#27AE60",letterSpacing:2}}>{distResult.km}</div>
+                  <div style={{fontSize:9,color:distResult.enSupplement>0?"rgba(255,255,255,0.75)":"#27AE60",fontWeight:700,letterSpacing:1.5,textTransform:"uppercase"}}>km</div>
+                </div>
+              </div>
+              {distResult.enSupplement>0?(
+                <div style={{background:"rgba(192,39,45,0.03)",padding:"9px 14px",display:"flex",alignItems:"center",gap:10,borderTop:`1px solid rgba(192,39,45,0.1)`}}>
+                  <div style={{flex:1,fontSize:12,color:TEXT_DIM}}><span style={{color:ROUGE,fontWeight:700}}>{distResult.enSupplement} km</span> au-delà → <span style={{color:ROUGE,fontWeight:600}}>ajouté au compteur ↓</span></div>
+                  <div style={{textAlign:"right",flexShrink:0}}>
+                    <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,color:ROUGE,letterSpacing:2,lineHeight:1}}>{distResult.cout}€</div>
+                    <div style={{fontSize:10,color:TEXT_MUTED}}>{distResult.enSupplement}×2€</div>
+                  </div>
+                </div>
+              ):<div style={{background:"rgba(39,174,96,0.03)",padding:"8px 14px",borderTop:"1px solid rgba(39,174,96,0.1)",fontSize:12,color:"#27AE60",fontWeight:600}}>✓ Zone standard — pas de supplément km</div>}
+            </div>
+          )}
+          {distResult?.destLat&&<MapSVG distResult={distResult} adresse={adresse}/>}
+          {adresseError&&<div style={{marginTop:10,padding:"10px 13px",background:"rgba(192,39,45,0.05)",borderRadius:9,border:`1px solid ${ROUGE_GLOW}`,fontSize:12,color:ROUGE}}>⚠️ {adresseError}</div>}
+        </SectionCard>
+
+        {/* SUPPLÉMENTS */}
+        <SectionCard icon="📍" title="Suppléments">
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+            <div>
+              <div style={{fontSize:13,fontWeight:600,marginBottom:2,display:"flex",alignItems:"center",gap:6}}><IC.Truck s={14} c={TEXT_DIM}/>Banlieue lointaine{distResult?.enSupplement>0&&<span style={{fontSize:9,background:"rgba(192,39,45,0.1)",color:ROUGE,borderRadius:4,padding:"2px 6px",fontWeight:700}}>AUTO</span>}</div>
+              <div style={{fontSize:11,color:TEXT_MUTED,marginBottom:10}}>+2€/km au-delà de 25km</div>
+              <div style={{display:"flex",alignItems:"center",gap:8}}>
+                <button className="suppl-btn" onClick={()=>setKmSup(Math.max(0,kmSup-1))} style={{width:32,height:32,borderRadius:8,border:`1.5px solid ${kmSup>0?ROUGE:BORDER}`,background:kmSup>0?"rgba(192,39,45,0.06)":"white",cursor:"pointer",color:kmSup>0?ROUGE:TEXT_MUTED,fontSize:18,display:"flex",alignItems:"center",justifyContent:"center",transition:"all .15s"}}>−</button>
+                <span style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,color:kmSup>0?ROUGE:TEXT_MUTED,letterSpacing:2,minWidth:50,textAlign:"center"}}>{kmSup} km</span>
+                <button className="suppl-btn" onClick={()=>setKmSup(kmSup+1)} style={{width:32,height:32,borderRadius:8,border:"none",background:ROUGE,cursor:"pointer",color:"white",fontSize:18,display:"flex",alignItems:"center",justifyContent:"center",transition:"all .15s"}}>+</button>
+                {kmSup>0&&<span style={{fontSize:13,color:ROUGE,fontWeight:800,fontFamily:"'DM Mono'"}}>{kmSup*2}€</span>}
+              </div>
+            </div>
+            <div>
+              <div style={{fontSize:13,fontWeight:600,marginBottom:2,display:"flex",alignItems:"center",gap:6}}><IC.Stairs s={14} c={TEXT_DIM}/>Étages supplémentaires</div>
+              <div style={{fontSize:11,color:TEXT_MUTED,marginBottom:10}}>+5€/étage au-delà du 4e</div>
+              <div style={{display:"flex",alignItems:"center",gap:8}}>
+                <button className="suppl-btn" onClick={()=>setEtageSup(Math.max(0,etageSup-1))} style={{width:32,height:32,borderRadius:8,border:`1.5px solid ${etageSup>0?ROUGE:BORDER}`,background:etageSup>0?"rgba(192,39,45,0.06)":"white",cursor:"pointer",color:etageSup>0?ROUGE:TEXT_MUTED,fontSize:18,display:"flex",alignItems:"center",justifyContent:"center",transition:"all .15s"}}>−</button>
+                <span style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,color:etageSup>0?ROUGE:TEXT_MUTED,letterSpacing:2,minWidth:50,textAlign:"center"}}>{etageSup} ét.</span>
+                <button className="suppl-btn" onClick={()=>setEtageSup(etageSup+1)} style={{width:32,height:32,borderRadius:8,border:"none",background:ROUGE,cursor:"pointer",color:"white",fontSize:18,display:"flex",alignItems:"center",justifyContent:"center",transition:"all .15s"}}>+</button>
+                {etageSup>0&&<span style={{fontSize:13,color:ROUGE,fontWeight:800,fontFamily:"'DM Mono'"}}>{etageSup*5}€</span>}
+              </div>
+            </div>
+          </div>
+        </SectionCard>
+
+        {/* ── ENCOMBRANTS ── */}
+        <SectionCard icon="🗑" title="Descente d'encombrants" accent="#E67E22">
+          <p style={{fontSize:12,color:TEXT_MUTED,marginBottom:14,lineHeight:1.5}}>Le livreur repart avec un ancien meuble du client. Tarif selon la taille et l'étage.</p>
+          <div style={{display:"flex",flexDirection:"column",gap:10}}>
+            {ENCOMBRANT_OPTIONS.map(opt=>{
+              const qty=encombrants[opt.id]||0;
+              return(
+                <div key={opt.id} style={{display:"flex",alignItems:"center",gap:12,padding:"13px 15px",borderRadius:12,border:`1.5px solid ${qty>0?opt.color:"#E8E8E8"}`,background:qty>0?opt.bg:BG,transition:"all .2s"}}>
+                  <div style={{flex:1}}>
+                    <div style={{fontWeight:700,fontSize:14,color:qty>0?opt.color:TEXT}}>{opt.label}</div>
+                    <div style={{fontSize:11,color:TEXT_MUTED,marginTop:2}}>{opt.ex}</div>
+                  </div>
+                  <div style={{textAlign:"center",background:qty>0?opt.color:"#ddd",borderRadius:8,padding:"4px 10px",minWidth:44,transition:"all .2s"}}>
+                    <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,lineHeight:1,color:"white",letterSpacing:1}}>{opt.prix}€</div>
+                    <div style={{fontSize:9,color:"rgba(255,255,255,0.8)",letterSpacing:1}}>/ unité</div>
+                  </div>
+                  <SmallCounter val={qty} onMinus={()=>setEnc(opt.id,qty-1)} onPlus={()=>setEnc(opt.id,qty+1)}/>
+                  {qty>0&&<span style={{fontSize:13,fontWeight:800,color:opt.color,fontFamily:"'DM Mono'",minWidth:38,textAlign:"right"}}>{qty*opt.prix}€</span>}
+                </div>
+              );
+            })}
+          </div>
+          {result.encTotal>0&&(
+            <div style={{marginTop:12,padding:"11px 14px",background:"rgba(230,126,34,0.06)",borderRadius:10,border:"1px solid rgba(230,126,34,0.2)",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+              <span style={{fontSize:13,color:"#E67E22",fontWeight:600}}>Total encombrants</span>
+              <span style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:22,color:"#E67E22",letterSpacing:1}}>{result.encTotal}€</span>
+            </div>
+          )}
+        </SectionCard>
+
+        {/* DÉTAIL */}
+        {(hasProducts||totalEnc>0)&&(
+          <div style={{background:WHITE,borderRadius:14,border:`1px solid ${BORDER}`,overflow:"hidden",boxShadow:"0 1px 4px rgba(0,0,0,0.05)"}}>
+            <button onClick={()=>setShowDetail(s=>!s)} style={{width:"100%",padding:"14px 18px",background:"transparent",border:"none",cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center",color:TEXT}}>
+              <div style={{display:"flex",alignItems:"center",gap:8}}><IC.Receipt s={16} c={TEXT_DIM}/><span style={{fontWeight:700,fontSize:12,color:TEXT_DIM,textTransform:"uppercase",letterSpacing:1.5}}>Détail du calcul</span></div>
+              <div style={{transition:"transform .25s",transform:showDetail?"rotate(180deg)":"none"}}><IC.ChevDown/></div>
+            </button>
+            {showDetail&&(
+              <div style={{padding:"4px 18px 16px",display:"flex",flexDirection:"column",gap:4}}>
+                {[
+                  {title:"🚚 Livraison",items:result.livDetails,color:ROUGE},
+                  {title:"🔧 Installation",items:result.instDetails,color:GOLD},
+                  {title:"📍 Suppléments",items:result.supDetails,color:"#2980B9"},
+                  {title:"🗑 Encombrants",items:result.encDetails,color:"#E67E22"},
+                ].map(sec=>sec.items.length>0&&(
+                  <div key={sec.title} style={{marginBottom:8}}>
+                    <div style={{fontSize:10,color:TEXT_MUTED,textTransform:"uppercase",letterSpacing:1.5,padding:"10px 0 6px",fontWeight:700}}>{sec.title}</div>
+                    {sec.items.map((d,i)=>(
+                      <div key={i} className="detail-row" style={{display:"flex",justifyContent:"space-between",padding:"8px 11px",borderRadius:8,background:BG,marginBottom:3,animationDelay:`${i*.05}s`}}>
+                        <span style={{fontSize:12,color:TEXT_DIM}}>{d.label}</span>
+                        <span style={{fontSize:13,fontWeight:700,color:d.color||sec.color,fontFamily:"'DM Mono'"}}>{d.montant}€</span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* BARRE FLOTTANTE */}
+      <div style={{position:"fixed",bottom:0,left:0,right:0,zIndex:100,background:(hasProducts||totalEnc>0)?`linear-gradient(135deg,${ROUGE_DARK},${ROUGE})`:WHITE,borderTop:`1.5px solid ${(hasProducts||totalEnc>0)?ROUGE:BORDER}`,boxShadow:(hasProducts||totalEnc>0)?"0 -6px 30px rgba(192,39,45,0.2)":"0 -2px 10px rgba(0,0,0,0.06)",padding:"0 20px",height:68,display:"flex",alignItems:"center",justifyContent:"space-between",transition:"all .35s"}}>
+        <div style={{display:"flex",alignItems:"center",gap:10}}>
+          {(hasProducts||totalEnc>0)&&(
+            <button onClick={()=>{const e=saveToHistory();copyDevis(e);}} style={{width:38,height:38,borderRadius:10,border:"1.5px solid rgba(255,255,255,0.3)",background:"rgba(255,255,255,0.15)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,transition:"all .2s",flexShrink:0}}>
+              {copied?"✅":"💾"}
+            </button>
+          )}
+          <div>
+            {(hasProducts||totalEnc>0)?(
+              <>
+                <div style={{fontSize:11,color:"rgba(255,255,255,0.6)",textTransform:"uppercase",letterSpacing:1.5,fontWeight:600}}>{clientName||"Client"}{totalItems>0?` · ${totalItems} article${totalItems>1?"s":""}`:""}</div>
+                <div style={{fontSize:10,color:"rgba(255,255,255,0.45)",marginTop:1,fontFamily:"'DM Mono'"}}>
+                  {[result.livTotal>0&&`🚚${result.livTotal}€`,result.instTotal>0&&`🔧${result.instTotal}€`,result.supTotal>0&&`📍${result.supTotal}€`,result.encTotal>0&&`🗑${result.encTotal}€`].filter(Boolean).join(" · ")}
+                </div>
+              </>
+            ):<div style={{fontSize:13,color:TEXT_MUTED}}>Sélectionnez des produits</div>}
+          </div>
+        </div>
+        {(hasProducts||totalEnc>0)&&(
+          <div style={{textAlign:"right"}}>
+            <div style={{fontSize:9,color:"rgba(255,255,255,0.5)",textTransform:"uppercase",letterSpacing:2,marginBottom:1}}>Total</div>
+            <div key={result.total} className="total-flash" style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:38,lineHeight:1,color:"white",letterSpacing:3}}>{result.total}€</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
